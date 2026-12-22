@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Inkplan</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inkplan">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" type="image/png" href="icone-192.png">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:#f5f5f7;font:400 16px -apple-system,system-ui,"Segoe UI",sans-serif}
+body{display:flex;align-items:center;justify-content:center;padding:24px}
+form{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:14px}
+img{width:84px;height:84px;border-radius:20px}
+h1{margin:0 0 10px;font-size:24px;font-weight:700}
+.campo{position:relative;width:100%}
+input{width:100%;height:50px;padding:0 84px 0 16px;border:1px solid #3a3a3c;border-radius:14px;background:#1c1c1e;color:#f5f5f7;font:inherit;outline:none}
+input:focus{border-color:#86868b}
+button{height:50px;border:0;border-radius:14px;font:600 16px -apple-system,system-ui,"Segoe UI",sans-serif;cursor:pointer}
+#ver{position:absolute;right:0;top:0;padding:0 16px;background:none;color:#a1a1a6;font-size:14px}
+#abrir{width:100%;background:#f5f5f7;color:#1d1d1f}
+#abrir:disabled{opacity:.5}
+p{min-height:40px;margin:0;font-size:14px;line-height:1.4;text-align:center;color:#a1a1a6}
+p.erro{color:#ff453a}
+</style>
+</head>
+<body>
+<form id="tranca">
+  <img src="icone-180.png" alt="">
+  <h1>Inkplan</h1>
+  <div class="campo">
+    <input id="senha" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Senha" aria-label="Senha">
+    <button id="ver" type="button">Mostrar</button>
+  </div>
+  <button id="abrir" type="submit">Abrir</button>
+  <p id="aviso" role="status"></p>
+</form>
+<script src="cofre.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (i) { return document.getElementById(i); }, campo = $('senha'), botao = $('abrir');
+  function aviso(t, erro) { $('aviso').textContent = t; $('aviso').className = erro ? 'erro' : ''; }
+  function trabalha(sim) { botao.disabled = sim; botao.textContent = sim ? 'Abrindo…' : 'Abrir'; }
+  function cofre() { return fetch('cofre.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('cofre'); return r.json(); }); }
+
+  $('ver').onclick = function () { var m = campo.type === 'password'; campo.type = m ? 'text' : 'password'; this.textContent = m ? 'Esconder' : 'Mostrar'; };
+
+  if (!navigator.serviceWorker || !window.crypto || !crypto.subtle || !window.indexedDB) {
+    trabalha(true); botao.textContent = 'Abrir';
+    aviso('Este navegador não consegue abrir o app. Saia da navegação privada ou use o Safari.', true); return;
+  }
+  var pronto = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function () { return navigator.serviceWorker.ready; });
+  pronto.catch(function () {});
+
+  // A chave deste aparelho ainda serve (pagina recarregada a forca)? Abre direto, uma vez so.
+  (async function () {
+    var ch = await Cofre.ler(); if (!ch) return;
+    var m = await Cofre.mapa(ch, await cofre());
+    if (!m) { aviso('A senha mudou. Digite a nova. Seus dados continuam neste aparelho.'); return; }
+    if (sessionStorage.getItem('tranca-volta')) { sessionStorage.removeItem('tranca-volta'); return; }
+    sessionStorage.setItem('tranca-volta', '1'); await pronto; location.replace('./');
+  })().catch(function () {});
+
+  $('tranca').onsubmit = async function (ev) {
+    ev.preventDefault(); if (!campo.value.trim()) { campo.focus(); return; }
+    trabalha(true); aviso('');
+    try {
+      var c = await cofre(), ch = await Cofre.chaves(campo.value, c);
+      if (!await Cofre.mapa(ch, c)) { trabalha(false); aviso('Senha errada.', true); campo.select(); return; }
+      await Cofre.guardar(ch); await pronto;
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+      sessionStorage.removeItem('tranca-volta'); location.replace('./');
+    } catch (e) { trabalha(false); aviso('Não deu para abrir. Confira a internet e tente de novo.', true); }
+  };
+})();
+</script>
+</body>
+</html>
