@@ -14,6 +14,18 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" type="image/png" href="icone-192.png">
+<script>
+// Tela cheia de verdade (sem o relogio): o navegador so deixa ligar depois de um toque. Liga no primeiro toque e de novo se sair.
+(function () {
+  var d = document, e = d.documentElement;
+  var pede = e.requestFullscreen || e.webkitRequestFullscreen;
+  if (!pede) return;
+  function ligado() { return !!(d.fullscreenElement || d.webkitFullscreenElement); }
+  function liga() { if (ligado()) return; try { var r = pede.call(e); if (r && r.catch) r.catch(function () {}); } catch (x) {} }
+  d.addEventListener('pointerup', liga, true);
+  d.addEventListener('touchend', liga, true);
+})();
+</script>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:#000;color:#f5f5f7;font:400 16px -apple-system,system-ui,"Segoe UI",sans-serif}
