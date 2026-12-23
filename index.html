@@ -16,12 +16,26 @@
 <link rel="icon" type="image/png" href="icone-192.png">
 <script>
 // Tela cheia de verdade (sem o relogio): o navegador so deixa ligar depois de um toque. Liga no primeiro toque e de novo se sair.
+// No iPad o teclado nao aparece em tela cheia: tocar num campo de digitar sai dela, e a tela de senha nunca liga.
 (function () {
   var d = document, e = d.documentElement;
-  var pede = e.requestFullscreen || e.webkitRequestFullscreen;
+  var pede = e.requestFullscreen || e.webkitRequestFullscreen, sai = d.exitFullscreen || d.webkitExitFullscreen;
   if (!pede) return;
+  var SEM_TECLADO = { range: 1, color: 1, checkbox: 1, radio: 1, button: 1, submit: 1, reset: 1, file: 1, image: 1 };
   function ligado() { return !!(d.fullscreenElement || d.webkitFullscreenElement); }
-  function liga() { if (ligado()) return; try { var r = pede.call(e); if (r && r.catch) r.catch(function () {}); } catch (x) {} }
+  function digitar(t) {
+    var c = t && t.closest ? t.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"]') : null;
+    return !!c && !(c.tagName === 'INPUT' && SEM_TECLADO[(c.type || '').toLowerCase()]);
+  }
+  function senha() { return !!d.getElementById('tranca'); }
+  function liga(ev) {
+    if (ligado() || senha() || digitar(ev.target)) return;
+    try { var r = pede.call(e); if (r && r.catch) r.catch(function () {}); } catch (x) {}
+  }
+  function antes(ev) {
+    if (ligado() && digitar(ev.target) && sai) { try { var r = sai.call(d); if (r && r.catch) r.catch(function () {}); } catch (x) {} }
+  }
+  d.addEventListener('pointerdown', antes, true);
   d.addEventListener('pointerup', liga, true);
   d.addEventListener('touchend', liga, true);
 })();
